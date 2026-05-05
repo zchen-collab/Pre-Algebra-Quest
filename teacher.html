@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pre-Algebra Quest — Teacher Dashboard</title>
+  <link rel="stylesheet" href="style.css" />
+  <link rel="manifest" href="manifest.json" />
+</head>
+<body>
+<div id="teacher-app">
+
+  <!-- ── Nav ── -->
+  <nav class="site-nav">
+    <div class="nav-logo">📋 Teacher Dashboard</div>
+    <div class="nav-right">
+      <span id="nav-teacher-name" class="nav-user"></span>
+      <a href="game.html" class="btn-small">🎮 Play Game</a>
+      <button class="btn-small nav-logout" onclick="teacherLogout()">🚪 Logout</button>
+    </div>
+  </nav>
+
+  <!-- ── Login Gate (shown if not logged in) ── -->
+  <div id="teacher-login-gate" style="display:none">
+    <div class="auth-container" style="max-width:420px">
+      <div class="auth-logo">
+        <h1>📋 Teacher Dashboard</h1>
+        <p class="auth-tagline">View student progress, accuracy, and activity</p>
+      </div>
+      <div class="auth-card">
+        <div style="padding:24px">
+          <div id="teacher-login-msg" class="auth-message" style="display:none"></div>
+          <div class="form-group">
+            <label>Username</label>
+            <input type="text" id="tl-username" placeholder="Your account username" />
+          </div>
+          <div class="form-group">
+            <label>Password</label>
+            <div class="password-wrap">
+              <input type="password" id="tl-password" placeholder="Your password"
+                     onkeydown="if(event.key==='Enter') teacherLogin()" />
+              <button type="button" class="toggle-pw"
+                      onclick="togglePassword('tl-password', this)">👁️</button>
+            </div>
+          </div>
+          <button class="btn-primary btn-full" onclick="teacherLogin()">📋 Open Dashboard</button>
+          <p style="text-align:center;color:#555;font-size:0.8rem;margin-top:12px">
+            Use your regular game account to access the dashboard
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Main Dashboard ── -->
+  <div id="teacher-main" style="display:none">
+    <div class="teacher-container">
+
+      <!-- Summary Cards -->
+      <div class="summary-grid">
+        <div class="summary-card">
+          <div class="summary-icon">👥</div>
+          <div class="summary-val" id="sum-students">0</div>
+          <div class="summary-label">Students</div>
+        </div>
+        <div class="summary-card">
+          <div class="summary-icon">⚔️</div>
+          <div class="summary-val" id="sum-battles">0</div>
+          <div class="summary-label">Total Battles</div>
+        </div>
+        <div class="summary-card">
+          <div class="summary-icon">📚</div>
+          <div class="summary-val" id="sum-chapters">0</div>
+          <div class="summary-label">Chapters Started</div>
+        </div>
+        <div class="summary-card">
+          <div class="summary-icon">🏆</div>
+          <div class="summary-val" id="sum-avg-level">0</div>
+          <div class="summary-label">Avg. Level</div>
+        </div>
+      </div>
+
+      <!-- Controls -->
+      <div class="teacher-controls">
+        <div class="search-wrap">
+          <input type="text" id="student-search" placeholder="🔍 Search students..."
+                 oninput="filterStudents()" />
+        </div>
+        <div class="filter-wrap">
+          <select id="sort-select" onchange="sortStudents()">
+            <option value="level">Sort: Level</option>
+            <option value="battles">Sort: Battles Won</option>
+            <option value="progress">Sort: Progress</option>
+            <option value="name">Sort: Name</option>
+          </select>
+          <select id="class-filter" onchange="filterStudents()">
+            <option value="all">All Classes</option>
+            <option value="warrior">⚔️ Warriors</option>
+            <option value="mage">🔮 Mages</option>
+            <option value="rogue">🗡️ Rogues</option>
+          </select>
+        </div>
+        <button class="btn-small" onclick="exportCSV()">📥 Export CSV</button>
+        <button class="btn-small" onclick="refreshDashboard()">🔄 Refresh</button>
+      </div>
+
+      <!-- Chapter Progress Overview -->
+      <div class="teacher-section">
+        <h3>📊 Class Progress by Chapter</h3>
+        <div id="chapter-overview" class="chapter-overview-grid"></div>
+      </div>
+
+      <!-- Student Table -->
+      <div class="teacher-section">
+        <h3>👥 Student Roster</h3>
+        <div class="table-wrap">
+          <table class="student-table" id="student-table">
+            <thead>
+              <tr>
+                <th>Student</th>
+                <th>Class</th>
+                <th>Level</th>
+                <th>Battles Won</th>
+                <th>Progress</th>
+                <th>Best Streak</th>
+                <th>Joined</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="student-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+    </div><!-- .teacher-container -->
+  </div><!-- #teacher-main -->
+
+  <!-- ── Student Detail Modal ── -->
+  <div id="modal-student" class="modal-overlay" style="display:none">
+    <div class="modal-box modal-wide">
+      <div class="modal-header">
+        <h3 id="modal-student-title">Student Detail</h3>
+        <button class="btn-small" onclick="closeStudentModal()">✕ Close</button>
+      </div>
+      <div id="modal-student-body"></div>
+    </div>
+  </div>
+
+</div><!-- #teacher-app -->
+
+<script src="auth.js"></script>
+<script src="data.js"></script>
+<script>
+// ── State ──────────────────────────────────────────────────────────────────
+let teacherUser = null;
+let allStudents = [];
+
+// ── Init ───────────────────────────────────────────────────────────────────
+window.onload = () => {
+  const user = Auth.getCurrentUser();
+  if (user) {
+    teacherUser = user;
+    document.getElementById('nav-teacher-name').textContent = '👤 ' + user.username;
+    document.getElementById('teacher-login-gate').style.display = 'none';
+    document.getElementById('teacher-main').style.display = 'block';
+    loadDashboard();
+  } else {
+    document.getElementById('teacher-login-gate').style.display = 'block';
+    document.getElementById('teacher-main').style.display = 'none';
+  }
+};
+
+function teacherLogin() {
+  const username = document.getElementById('tl-username').value.trim();
+  const password = document.getElementById('tl-password').value;
+  const result = Auth.login(username, password);
+  const msg = document.getElementById('teacher-login-msg');
+  if (result.success) {
+    teacherUser = Auth.getCurrentUser();
+    document.getElementById('nav-teacher-name').textContent = '👤 ' + teacherUser.username;
+    document.getElementById('teacher-login-gate').style.display = 'none';
+    document.getElementById('teacher-main').style.display = 'block';
+    loadDashboard();
+  } else {
+    msg.textContent = result.error;
+    msg.className = 'auth-message auth-message-error';
+    msg.style.display = 'block';
+  }
+}
+
+function teacherLogout() {
+  Auth.logout();
+  window.location.href = 'login.html';
+}
+
+function togglePassword(id, btn) {
+  const el = document.getElementById(id);
+  el.type = el.type === 'password' ? 'text' : 'password';
+  btn.textContent = el.type === 'password' ? '👁️' : '🙈';
+}
+
+// ── Data Loading ───────────────────────────────────────────────────────────
+function loadDashboard() {
+  allStudents = gatherAllStudents();
+  renderSummary();
+  renderChapterOverview();
+  renderStudentTable(allStudents);
+}
+
+function refreshDashboard() {
+  loadDashboard();
+}
+
+function gatherAllStudents() {
+  // Read all users from localStorage
+  const users = JSON.parse(localStorage.getItem('paq_users') || '{}');
+  const students = [];
+  const totalSections = GAME_DATA.chapters.reduce((a, c) => a + c.sections.length, 0);
+
+  for (const key of Object.keys(users)) {
+    const u = users[key];
+    const char = Auth.getCharacter(u.username);
+    const prog = Auth.loadProgress(u.username);
+    if (!char) continue; // skip accounts with no character
+
+    const progress = (prog && prog.progress) ? prog.progress : {};
+    const stars = (prog && prog.stars) ? prog.stars : {};
+    const completedCount = Object.keys(progress).length;
+
+    // Per-chapter completion
+    const chapterProgress = GAME_DATA.chapters.map(ch => {
+      const total = ch.sections.length;
+      const done = ch.sections.filter(s => progress[`${ch.id}-${s.id}`] === 'completed').length;
+      return { chapterId: ch.id, title: ch.title, icon: ch.icon, done, total };
+    });
+
+    students.push({
+      username: u.username,
+      email: u.email || '',
+      createdAt: u.createdAt || 0,
+      char,
+      completedCount,
+      totalSections,
+      pct: Math.round((completedCount / totalSections) * 100),
+      chapterProgress,
+      stars
+    });
+  }
+
+  return students.sort((a, b) => b.char.level - a.char.level);
+}
+
+// ── Summary Cards ──────────────────────────────────────────────────────────
+function renderSummary() {
+  const s = allStudents;
+  document.getElementById('sum-students').textContent = s.length;
+  document.getElementById('sum-battles').textContent =
+    s.reduce((a, st) => a + (st.char.battlesWon || 0), 0);
+
+  const chaptersStarted = new Set();
+  s.forEach(st => {
+    st.chapterProgress.forEach(cp => { if (cp.done > 0) chaptersStarted.add(cp.chapterId); });
+  });
+  document.getElementById('sum-chapters').textContent = chaptersStarted.size;
+
+  const avgLevel = s.length
+    ? Math.round(s.reduce((a, st) => a + st.char.level, 0) / s.length * 10) / 10
+    : 0;
+  document.getElementById('sum-avg-level').textContent = avgLevel;
+}
+
+// ── Chapter Overview ───────────────────────────────────────────────────────
+function renderChapterOverview() {
+  const grid = document.getElementById('chapter-overview');
+  grid.innerHTML = '';
+
+  GAME_DATA.chapters.forEach(ch => {
+    const studentsOnChapter = allStudents.filter(s => {
+      const cp = s.chapterProgress.find(c => c.chapterId === ch.id);
+      return cp && cp.done > 0;
+    });
+    const completed = allStudents.filter(s => {
+      const cp = s.chapterProgress.find(c => c.chapterId === ch.id);
+      return cp && cp.done === cp.total;
+    });
+    const pct = allStudents.length
+      ? Math.round((studentsOnChapter.length / allStudents.length) * 100)
+      : 0;
+
+    const card = document.createElement('div');
+    card.className = 'ch-overview-card';
+    card.innerHTML = `
+      <div class="ch-ov-icon">${ch.icon}</div>
+      <div class="ch-ov-title">Ch.${ch.id}</div>
+      <div class="ch-ov-bar-bg">
+        <div class="ch-ov-bar-fill" style="width:${pct}%"></div>
+      </div>
+      <div class="ch-ov-stats">${studentsOnChapter.length} started · ${completed.length} done</div>
+    `;
+    card.onclick = () => showChapterDetail(ch);
+    grid.appendChild(card);
+  });
+}
+
+// ── Student Table ──────────────────────────────────────────────────────────
+function renderStudentTable(students) {
+  const tbody = document.getElementById('student-tbody');
+  const classSprites = { warrior: '⚔️', mage: '🔮', rogue: '🗡️' };
+
+  if (students.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:#555;padding:30px">No students found</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = students.map(s => {
+    const joined = s.createdAt ? new Date(s.createdAt).toLocaleDateString() : '—';
+    const progressBar = `
+      <div class="table-progress-wrap">
+        <div class="table-progress-bg">
+          <div class="table-progress-fill" style="width:${s.pct}%"></div>
+        </div>
+        <span class="table-progress-label">${s.completedCount}/${s.totalSections} (${s.pct}%)</span>
+      </div>`;
+
+    return `<tr>
+      <td>
+        <div class="student-name-cell">
+          <span class="student-sprite">${classSprites[s.char.class] || '⚔️'}</span>
+          <div>
+            <div class="student-username">${s.username}</div>
+            <div class="student-heroname">${s.char.name}</div>
+          </div>
+        </div>
+      </td>
+      <td><span class="class-badge class-${s.char.class}">${s.char.class}</span></td>
+      <td><span class="level-badge">Lv.${s.char.level}</span></td>
+      <td>${s.char.battlesWon || 0}</td>
+      <td>${progressBar}</td>
+      <td>🔥 ${s.char.bestStreak || 0}</td>
+      <td>${joined}</td>
+      <td>
+        <button class="btn-small" onclick="showStudentDetail('${s.username}')">📊 Detail</button>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+// ── Filter / Sort ──────────────────────────────────────────────────────────
+function filterStudents() {
+  const query = document.getElementById('student-search').value.toLowerCase();
+  const classFilter = document.getElementById('class-filter').value;
+
+  let filtered = allStudents.filter(s => {
+    const matchName = s.username.toLowerCase().includes(query) ||
+                      s.char.name.toLowerCase().includes(query);
+    const matchClass = classFilter === 'all' || s.char.class === classFilter;
+    return matchName && matchClass;
+  });
+
+  sortAndRender(filtered);
+}
+
+function sortStudents() {
+  filterStudents();
+}
+
+function sortAndRender(students) {
+  const sort = document.getElementById('sort-select').value;
+  const sorted = [...students].sort((a, b) => {
+    if (sort === 'level') return b.char.level - a.char.level;
+    if (sort === 'battles') return (b.char.battlesWon || 0) - (a.char.battlesWon || 0);
+    if (sort === 'progress') return b.pct - a.pct;
+    if (sort === 'name') return a.username.localeCompare(b.username);
+    return 0;
+  });
+  renderStudentTable(sorted);
+}
+
+// ── Student Detail Modal ───────────────────────────────────────────────────
+function showStudentDetail(username) {
+  const s = allStudents.find(st => st.username === username);
+  if (!s) return;
+
+  const classSprites = { warrior: '⚔️', mage: '🔮', rogue: '🗡️' };
+  const sprite = classSprites[s.char.class] || '⚔️';
+
+  const chapterRows = s.chapterProgress.map(cp => {
+    const pct = cp.total ? Math.round((cp.done / cp.total) * 100) : 0;
+    const status = cp.done === 0 ? '🔒 Not started'
+      : cp.done === cp.total ? '✅ Complete'
+      : `⚔️ ${cp.done}/${cp.total}`;
+    return `
+      <tr>
+        <td>${cp.icon} Ch.${cp.chapterId}: ${cp.title}</td>
+        <td>
+          <div class="table-progress-wrap">
+            <div class="table-progress-bg">
+              <div class="table-progress-fill" style="width:${pct}%"></div>
+            </div>
+          </div>
+        </td>
+        <td>${status}</td>
+      </tr>`;
+  }).join('');
+
+  document.getElementById('modal-student-title').textContent =
+    `${sprite} ${s.char.name} (${s.username})`;
+
+  document.getElementById('modal-student-body').innerHTML = `
+    <div class="student-detail-grid">
+      <div class="detail-stat"><span>Level</span><strong>${s.char.level}</strong></div>
+      <div class="detail-stat"><span>Class</span><strong>${s.char.class}</strong></div>
+      <div class="detail-stat"><span>HP</span><strong>${s.char.maxHp}</strong></div>
+      <div class="detail-stat"><span>MP</span><strong>${s.char.maxMp}</strong></div>
+      <div class="detail-stat"><span>Attack</span><strong>${s.char.attack}</strong></div>
+      <div class="detail-stat"><span>Battles Won</span><strong>${s.char.battlesWon || 0}</strong></div>
+      <div class="detail-stat"><span>Best Streak</span><strong>🔥 ${s.char.bestStreak || 0}</strong></div>
+      <div class="detail-stat"><span>Overall Progress</span><strong>${s.pct}%</strong></div>
+    </div>
+    <h4 style="color:#ffd700;margin:16px 0 8px">Chapter Progress</h4>
+    <div class="table-wrap">
+      <table class="student-table">
+        <thead><tr><th>Chapter</th><th>Progress</th><th>Status</th></tr></thead>
+        <tbody>${chapterRows}</tbody>
+      </table>
+    </div>
+  `;
+
+  document.getElementById('modal-student').style.display = 'flex';
+}
+
+function closeStudentModal() {
+  document.getElementById('modal-student').style.display = 'none';
+}
+
+function showChapterDetail(ch) {
+  const rows = allStudents.map(s => {
+    const cp = s.chapterProgress.find(c => c.chapterId === ch.id);
+    const done = cp ? cp.done : 0;
+    const total = cp ? cp.total : ch.sections.length;
+    const pct = total ? Math.round((done / total) * 100) : 0;
+    return `<tr>
+      <td>${s.username} (${s.char.name})</td>
+      <td>
+        <div class="table-progress-wrap">
+          <div class="table-progress-bg">
+            <div class="table-progress-fill" style="width:${pct}%"></div>
+          </div>
+          <span class="table-progress-label">${done}/${total}</span>
+        </div>
+      </td>
+      <td>${done === total ? '✅' : done === 0 ? '🔒' : '⚔️'}</td>
+    </tr>`;
+  }).join('');
+
+  document.getElementById('modal-student-title').textContent =
+    `${ch.icon} Chapter ${ch.id}: ${ch.title}`;
+  document.getElementById('modal-student-body').innerHTML = `
+    <div class="table-wrap">
+      <table class="student-table">
+        <thead><tr><th>Student</th><th>Progress</th><th>Status</th></tr></thead>
+        <tbody>${rows || '<tr><td colspan="3" style="text-align:center;color:#555">No students yet</td></tr>'}</tbody>
+      </table>
+    </div>`;
+  document.getElementById('modal-student').style.display = 'flex';
+}
+
+// ── CSV Export ─────────────────────────────────────────────────────────────
+function exportCSV() {
+  const headers = ['Username','Hero Name','Class','Level','Battles Won','Best Streak','Progress %','Sections Done','Joined'];
+  const rows = allStudents.map(s => [
+    s.username,
+    s.char.name,
+    s.char.class,
+    s.char.level,
+    s.char.battlesWon || 0,
+    s.char.bestStreak || 0,
+    s.pct,
+    s.completedCount,
+    s.createdAt ? new Date(s.createdAt).toLocaleDateString() : ''
+  ]);
+
+  const csv = [headers, ...rows].map(r => r.map(v => `"${v}"`).join(',')).join('\n');
+  const blob = new Blob([csv], { type: 'text/csv' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `paq-students-${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+</script>
+</body>
+</html>

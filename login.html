@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pre-Algebra Quest — Login</title>
+  <meta name="theme-color" content="#4a4aff" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="PAQ" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body class="auth-page">
+  <div class="auth-container">
+
+    <!-- Logo / Hero Art -->
+    <div class="auth-logo">
+      <h1>⚔️ Pre-Algebra Quest ⚔️</h1>
+      <p class="auth-tagline">Master mathematics. Defeat the enemies. Save the realm.</p>
+      <div class="auth-art">
+        <pre>🏰  🌲  🗡️  📐  🌲  🏰
+    ✨  MATH  AWAITS  ✨</pre>
+      </div>
+    </div>
+
+    <!-- Auth Card -->
+    <div class="auth-card">
+
+      <!-- Tabs -->
+      <div class="auth-tabs">
+        <button class="auth-tab active" id="tab-login" onclick="switchTab('login')">🗡️ Login</button>
+        <button class="auth-tab" id="tab-register" onclick="switchTab('register')">📜 Register</button>
+      </div>
+
+      <!-- Message Area -->
+      <div id="auth-message" class="auth-message" style="display:none"></div>
+
+      <!-- LOGIN FORM -->
+      <form id="form-login" class="auth-form" onsubmit="handleLogin(event)">
+        <div class="form-group">
+          <label for="login-username">⚔️ Username</label>
+          <input type="text" id="login-username" placeholder="Enter your username"
+                 autocomplete="username" required maxlength="30" />
+        </div>
+        <div class="form-group">
+          <label for="login-password">🔒 Password</label>
+          <div class="password-wrap">
+            <input type="password" id="login-password" placeholder="Enter your password"
+                   autocomplete="current-password" required />
+            <button type="button" class="toggle-pw" onclick="togglePassword('login-password', this)">👁️</button>
+          </div>
+        </div>
+        <button type="submit" class="btn-primary btn-full">▶️ Enter the Realm</button>
+        <p class="auth-switch">No account? <a href="#" onclick="switchTab('register')">Register here</a></p>
+      </form>
+
+      <!-- REGISTER FORM -->
+      <form id="form-register" class="auth-form" style="display:none" onsubmit="handleRegister(event)">
+        <div class="form-group">
+          <label for="reg-username">⚔️ Choose a Username</label>
+          <input type="text" id="reg-username" placeholder="3–20 characters, letters/numbers"
+                 autocomplete="username" required minlength="3" maxlength="20" />
+        </div>
+        <div class="form-group">
+          <label for="reg-email">📧 Email (optional)</label>
+          <input type="email" id="reg-email" placeholder="your@email.com"
+                 autocomplete="email" />
+        </div>
+        <div class="form-group">
+          <label for="reg-password">🔒 Password</label>
+          <div class="password-wrap">
+            <input type="password" id="reg-password" placeholder="At least 6 characters"
+                   autocomplete="new-password" required minlength="6" />
+            <button type="button" class="toggle-pw" onclick="togglePassword('reg-password', this)">👁️</button>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="reg-confirm">🔒 Confirm Password</label>
+          <div class="password-wrap">
+            <input type="password" id="reg-confirm" placeholder="Repeat your password"
+                   autocomplete="new-password" required />
+            <button type="button" class="toggle-pw" onclick="togglePassword('reg-confirm', this)">👁️</button>
+          </div>
+        </div>
+        <button type="submit" class="btn-primary btn-full">🌟 Create Account</button>
+        <p class="auth-switch">Already have an account? <a href="#" onclick="switchTab('login')">Login here</a></p>
+      </form>
+
+    </div><!-- .auth-card -->
+
+    <p class="auth-footer">Pre-Algebra Quest · BJU Pre-Algebra Curriculum</p>
+  </div>
+
+  <script src="auth.js"></script>
+  <script>
+    // Check if already logged in
+    window.onload = () => {
+      const user = Auth.getCurrentUser();
+      if (user) {
+        const char = Auth.getCharacter(user.username);
+        window.location.href = char ? 'game.html' : 'create-character.html';
+      }
+    };
+
+    function switchTab(tab) {
+      const isLogin = tab === 'login';
+      document.getElementById('tab-login').classList.toggle('active', isLogin);
+      document.getElementById('tab-register').classList.toggle('active', !isLogin);
+      document.getElementById('form-login').style.display = isLogin ? 'block' : 'none';
+      document.getElementById('form-register').style.display = isLogin ? 'none' : 'block';
+      hideMessage();
+    }
+
+    function showMessage(msg, type = 'error') {
+      const el = document.getElementById('auth-message');
+      el.textContent = msg;
+      el.className = `auth-message auth-message-${type}`;
+      el.style.display = 'block';
+    }
+    function hideMessage() {
+      document.getElementById('auth-message').style.display = 'none';
+    }
+
+    function handleLogin(e) {
+      e.preventDefault();
+      const username = document.getElementById('login-username').value.trim();
+      const password = document.getElementById('login-password').value;
+      const result = Auth.login(username, password);
+      if (result.success) {
+        showMessage('Welcome back, ' + username + '! Loading...', 'success');
+        setTimeout(() => {
+          const char = Auth.getCharacter(username);
+          window.location.href = char ? 'game.html' : 'create-character.html';
+        }, 800);
+      } else {
+        showMessage(result.error);
+      }
+    }
+
+    function handleRegister(e) {
+      e.preventDefault();
+      const username = document.getElementById('reg-username').value.trim();
+      const email = document.getElementById('reg-email').value.trim();
+      const password = document.getElementById('reg-password').value;
+      const confirm = document.getElementById('reg-confirm').value;
+      if (password !== confirm) {
+        showMessage('Passwords do not match.');
+        return;
+      }
+      const result = Auth.register(username, email, password);
+      if (result.success) {
+        showMessage('Account created! Preparing your adventure...', 'success');
+        setTimeout(() => { window.location.href = 'create-character.html'; }, 900);
+      } else {
+        showMessage(result.error);
+      }
+    }
+
+    function togglePassword(inputId, btn) {
+      const input = document.getElementById(inputId);
+      if (input.type === 'password') {
+        input.type = 'text';
+        btn.textContent = '🙈';
+      } else {
+        input.type = 'password';
+        btn.textContent = '👁️';
+      }
+    }
+  </script>
+</body>
+</html>

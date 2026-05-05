@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <title>PAQ Debug</title>
+  <link rel="stylesheet" href="style.css"/>
+</head>
+<body>
+<div id="app">
+
+<nav class="site-nav">
+  <div class="nav-logo">⚔️ Pre-Algebra Quest — DEBUG</div>
+  <div class="nav-right">
+    <span class="nav-user">👤 TestPlayer</span>
+    <span id="sound-toggle" class="btn-small">🔊</span>
+  </div>
+</nav>
+
+<div id="screen-map" class="screen active">
+  <div class="map-hud-bar">
+    <div id="player-hud">
+      <span id="hud-name">TestHero</span>
+      <span id="hud-level">Lv.5</span>
+      <span id="hud-hp">❤️ 120/120</span>
+      <span id="hud-mp">💙 30/30</span>
+    </div>
+    <div class="inline-xp">
+      <div class="xp-bar-label">
+        <span id="hud-xp-label">⭐ 240/500 XP</span>
+        <span id="hud-level-label">Lv.5</span>
+      </div>
+      <div class="xp-bar-bg"><div id="xp-bar-fill" class="xp-bar-fill" style="width:48%"></div></div>
+    </div>
+  </div>
+  <div class="world-map-scroll">
+    <div class="world-map-title">🗺️ World Map</div>
+    <div id="world-map-path" class="world-map-path"></div>
+  </div>
+</div>
+
+<!-- Section screen placeholder -->
+<div id="screen-section" class="screen">
+  <div class="map-header">
+    <div id="section-hud"></div>
+    <button class="btn-small" onclick="showScreen('screen-map')">← World Map</button>
+  </div>
+  <div class="xp-bar-wrap" style="padding:0 20px">
+    <div class="xp-bar-label"><span id="sec-xp-label">⭐ XP: 240/500</span><span id="sec-level-label">Level 5</span></div>
+    <div class="xp-bar-bg"><div id="sec-xp-fill" class="xp-bar-fill" style="width:48%"></div></div>
+  </div>
+  <div id="chapter-banner" class="chapter-banner">
+    <div id="chapter-banner-icon" class="chapter-banner-icon">🔢</div>
+    <div style="flex:1">
+      <div id="chapter-title" class="chapter-banner-title">Chapter 1</div>
+      <div id="chapter-desc" class="chapter-banner-desc"></div>
+    </div>
+    <div class="chapter-score-box">
+      <div class="score-label">Score</div>
+      <div id="chapter-score-val" class="score-val">0</div>
+    </div>
+  </div>
+  <div class="chapter-map-scroll">
+    <div id="chapter-node-path" class="chapter-node-path"></div>
+  </div>
+</div>
+
+<div id="score-popup" class="score-popup" style="display:none"></div>
+</div>
+
+<script src="data.js"></script>
+<script src="sounds.js"></script>
+<script>
+// ── Minimal stubs so game logic runs without auth ──────────────────────────
+const currentUser = { username: 'TestPlayer' };
+const state = {
+  hero: { name:'TestHero', class:'warrior', level:5, xp:240, xpToNext:500,
+          hp:120, maxHp:120, mp:30, maxMp:30, attack:45,
+          battlesWon:12, streak:0, bestStreak:7 },
+  progress: {
+    '1-1-1': 'completed', '1-1-2': 'completed', '1-1-3': 'completed',
+    '1-quiz-1': 'completed'
+  },
+  stars:  { '1-1-1': 3, '1-1-2': 2, '1-1-3': 3, '1-quiz-1': 2 },
+  scores: { '1-1-1': 100, '1-1-2': 85, '1-1-3': 100, '1-quiz-1': 92 },
+  currentChapter: null
+};
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function getScore(chId, secId) {
+  return (state.scores && state.scores[chId+'-'+secId]) || 0;
+}
+function getChapterScore(ch) {
+  return ch.sections.reduce((sum, s) => sum + getScore(ch.id, s.id), 0);
+}
+function getSectionProgressObj(ch) {
+  const total = ch.sections.length;
+  const done = ch.sections.filter(s => state.progress[ch.id+'-'+s.id] === 'completed').length;
+  return { total, done, pct: total ? Math.round((done/total)*100) : 0 };
+}
+function isChapterUnlocked(id) {
+  if (id === 1) return true;
+  const prev = GAME_DATA.chapters.find(c => c.id === id-1);
+  if (!prev) return false;
+  return prev.sections.every(s => state.progress[prev.id+'-'+s.id] === 'completed');
+}
+function isChapterCompleted(id) {
+  const ch = GAME_DATA.chapters.find(c => c.id === id);
+  if (!ch) return false;
+  return ch.sections.every(s => state.progress[id+'-'+s.id] === 'completed');
+}
+function isSectionUnlocked(ch, idx) {
+  if (idx === 0) return true;
+  const prev = ch.sections[idx-1];
+  return state.progress[ch.id+'-'+prev.id] === 'completed';
+}
+
+// ── Render world map ───────────────────────────────────────────────────────
+function renderWorldMap() {
+  const path = document.getElementById('world-map-path');
+  path.innerHTML = '';
+  const biomes = ['#1a3a1a','#1a1a3e','#3a1a00','#1a2a3a','#2a1a3a','#3a2a00',
+                  '#003a2a','#2a0a0a','#0a2a3a','#1a0a2a','#2a3a0a','#3a0a2a'];
+
+  GAME_DATA.chapters.forEach((ch, idx) => {
+    const unlocked = idx === 0 || isChapterUnlocked(ch.id);
+    const completed = isChapterCompleted(ch.id);
+    const progress = getSectionProgressObj(ch);
+    const chScore = getChapterScore(ch);
+
+    if (idx > 0) {
+      const conn = document.createElement('div');
+      conn.className = 'wm-connector' + (unlocked ? ' wm-connector-active' : '');
+      conn.classList.add(idx % 2 === 0 ? 'wm-conn-right' : 'wm-conn-left');
+      path.appendChild(conn);
+    }
+
+    const row = document.createElement('div');
+    row.className = 'wm-row ' + (idx % 2 === 0 ? 'wm-row-left' : 'wm-row-right');
+
+    const node = document.createElement('div');
+    node.className = 'wm-node' + (!unlocked ? ' wm-locked' : '') + (completed ? ' wm-completed' : '');
+    node.style.background = unlocked
+      ? `radial-gradient(circle at 40% 40%, ${biomes[idx % biomes.length]}, #0d0d1a)`
+      : 'radial-gradient(circle at 40% 40%, #111, #0d0d1a)';
+
+    node.innerHTML = `
+      <div class="wm-node-lock">${!unlocked ? '🔒' : completed ? '✅' : ''}</div>
+      <div class="wm-node-icon">${ch.icon}</div>
+      <div class="wm-node-num">Ch.${ch.id}</div>
+      <div class="wm-node-title">${ch.title}</div>
+      <div class="wm-progress-bar-bg">
+        <div class="wm-progress-bar-fill" style="width:${progress.pct}%"></div>
+      </div>
+      <div class="wm-node-sub">${progress.done}/${progress.total}</div>
+      ${chScore > 0 ? '<div class="wm-score">🏅 '+chScore+' pts</div>' : ''}
+    `;
+
+    if (unlocked) node.onclick = () => openChapter(ch);
+    row.appendChild(node);
+    path.appendChild(row);
+  });
+}
+
+// ── Render chapter node path ───────────────────────────────────────────────
+function openChapter(ch) {
+  state.currentChapter = ch;
+  document.getElementById('chapter-banner-icon').textContent = ch.icon;
+  document.getElementById('chapter-title').textContent = 'Chapter '+ch.id+': '+ch.title;
+  document.getElementById('chapter-desc').textContent = ch.description;
+  document.getElementById('chapter-score-val').textContent = getChapterScore(ch);
+
+  const path = document.getElementById('chapter-node-path');
+  path.innerHTML = '';
+
+  ch.sections.forEach((sec, idx) => {
+    const unlocked = isSectionUnlocked(ch, idx);
+    const completed = state.progress[ch.id+'-'+sec.id] === 'completed';
+    const starCount = (state.stars && state.stars[ch.id+'-'+sec.id]) || 0;
+    const score = getScore(ch.id, sec.id);
+    const isBoss = sec.type === 'test';
+    const isQuiz = sec.type === 'quiz';
+
+    if (idx > 0) {
+      const conn = document.createElement('div');
+      conn.className = 'cn-connector' + (unlocked ? ' cn-conn-active' : '');
+      conn.classList.add(idx % 2 === 0 ? 'cn-conn-right' : 'cn-conn-left');
+      path.appendChild(conn);
+    }
+
+    const row = document.createElement('div');
+    row.className = 'cn-row ' + (idx % 2 === 0 ? 'cn-row-left' : 'cn-row-right');
+
+    const node = document.createElement('div');
+    let cls = 'cn-node';
+    if (!unlocked) cls += ' cn-locked';
+    if (completed) cls += ' cn-completed';
+    if (isBoss) cls += ' cn-boss';
+    else if (isQuiz) cls += ' cn-quiz';
+    else if (unlocked && !completed) cls += ' cn-available';
+    node.className = cls;
+
+    node.innerHTML = `
+      <div class="cn-node-lock">${!unlocked ? '🔒' : ''}</div>
+      <div class="cn-node-type-label">${isBoss ? 'BOSS' : isQuiz ? 'QUIZ' : (idx+1)}</div>
+      <div class="cn-node-icon">${isBoss ? '🐉' : isQuiz ? '👾' : '⚔️'}</div>
+      <div class="cn-node-name">${sec.title}</div>
+      ${completed ? '<div class="cn-stars">'+'⭐'.repeat(starCount)+'☆'.repeat(3-starCount)+'</div>' : ''}
+      ${completed && (isQuiz||isBoss) ? '<div class="cn-score-badge">🏅 '+score+'</div>' : ''}
+      ${unlocked && !completed ? '<div class="cn-enemy-preview">'+sec.enemySprite+' '+sec.enemyName+'</div>' : ''}
+    `;
+
+    if (unlocked) node.onclick = () => alert('Battle: '+sec.title+'\n(Full game requires login)');
+    row.appendChild(node);
+    path.appendChild(row);
+  });
+
+  // Update section HUD
+  document.getElementById('section-hud').innerHTML = `
+    <span style="color:#ffd700">TestHero</span>
+    <span>Lv.5</span><span>❤️ 120/120</span><span>💙 30/30</span>`;
+
+  showScreen('screen-section');
+}
+
+// ── Boot ───────────────────────────────────────────────────────────────────
+window.onload = () => {
+  console.log('Debug page loaded. GAME_DATA chapters:', GAME_DATA.chapters.length);
+  renderWorldMap();
+};
+</script>
+</body>
+</html>

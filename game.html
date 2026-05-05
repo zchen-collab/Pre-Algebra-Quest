@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <title>Pre-Algebra Quest</title>
+  <meta name="theme-color" content="#4a4aff"/>
+  <meta name="apple-mobile-web-app-capable" content="yes"/>
+  <link rel="manifest" href="manifest.json"/>
+  <link rel="stylesheet" href="style.css"/>
+</head>
+<body>
+<div id="app">
+<nav class="site-nav">
+  <div class="nav-logo">⚔️ Pre-Algebra Quest</div>
+  <div class="nav-right">
+    <span id="nav-username" class="nav-user"></span>
+    <button class="btn-small" onclick="showHeroStats()">📊 Stats</button>
+    <button class="btn-small" onclick="showLeaderboard()">🏆 Ranks</button>
+    <button class="btn-small nav-logout" onclick="handleLogout()">🚪 Logout</button>
+  </div>
+</nav>
+<div id="screen-map" class="screen active">
+  <div class="map-hud-bar">
+    <div id="player-hud">
+      <span id="hud-name">Hero</span>
+      <span id="hud-level">Lv.1</span>
+      <span id="hud-hp">❤️ 100/100</span>
+      <span id="hud-mp">💙 50/50</span>
+    </div>
+    <div class="inline-xp">
+      <div class="xp-bar-label"><span id="hud-xp-label">⭐ 0/100 XP</span><span id="hud-level-label">Lv.1</span></div>
+      <div class="xp-bar-bg"><div id="xp-bar-fill" class="xp-bar-fill" style="width:0%"></div></div>
+    </div>
+  </div>
+  <div class="world-map-scroll">
+    <div class="world-map-title">🗺️ World Map</div>
+    <div id="world-map-path" class="world-map-path"></div>
+  </div>
+</div>
+<div id="screen-section" class="screen">
+  <div class="map-header">
+    <div id="section-hud"></div>
+    <button class="btn-small" onclick="showScreen('screen-map');renderWorldMap()">← World Map</button>
+  </div>
+  <div class="xp-bar-wrap" style="padding:0 20px">
+    <div class="xp-bar-label"><span id="sec-xp-label">⭐ XP: 0/100</span><span id="sec-level-label">Level 1</span></div>
+    <div class="xp-bar-bg"><div id="sec-xp-fill" class="xp-bar-fill" style="width:0%"></div></div>
+  </div>
+  <div id="chapter-banner" class="chapter-banner">
+    <div id="chapter-banner-icon" class="chapter-banner-icon">🔢</div>
+    <div style="flex:1">
+      <div id="chapter-title" class="chapter-banner-title">Chapter 1</div>
+      <div id="chapter-desc" class="chapter-banner-desc"></div>
+    </div>
+    <div class="chapter-score-box">
+      <div class="score-label">Score</div>
+      <div id="chapter-score-val" class="score-val">0</div>
+    </div>
+  </div>
+  <div class="chapter-map-scroll">
+    <div id="chapter-node-path" class="chapter-node-path"></div>
+  </div>
+</div>
+<div id="screen-battle" class="screen">
+  <div class="battle-container">
+    <div class="battle-header">
+      <div id="battle-chapter-label" class="battle-chapter-label"></div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <div class="battle-score-display">🏅 <span id="battle-score-val">0</span> pts</div>
+        <button class="btn-small" onclick="confirmFleebattle()">🏃 Flee</button>
+      </div>
+    </div>
+    <div class="battle-top">
+      <div class="enemy-area">
+        <div id="enemy-name-display" class="enemy-name">Enemy</div>
+        <div id="enemy-sprite" class="enemy-sprite">👾</div>
+        <div class="hp-bar-wrap">
+          <div class="hp-label">Enemy HP</div>
+          <div class="hp-bar-bg"><div id="enemy-hp-bar" class="hp-bar enemy-bar" style="width:100%"></div></div>
+          <div id="enemy-hp-text">100/100</div>
+        </div>
+      </div>
+      <div class="streak-area">
+        <div id="streak-display" class="streak-display" style="display:none">
+          <div id="streak-count" class="streak-count">🔥 2</div>
+          <div class="streak-label">STREAK!</div>
+        </div>
+      </div>
+      <div class="player-battle-area">
+        <div id="player-battle-name" class="player-name">Hero</div>
+        <div id="player-sprite" class="player-sprite">🧙</div>
+        <div class="hp-bar-wrap">
+          <div class="hp-label">Your HP</div>
+          <div class="hp-bar-bg"><div id="player-hp-bar" class="hp-bar player-bar" style="width:100%"></div></div>
+          <div id="player-hp-text">100/100</div>
+        </div>
+        <div class="hp-bar-wrap" style="margin-top:4px">
+          <div class="hp-label">MP</div>
+          <div class="hp-bar-bg"><div id="player-mp-bar" class="hp-bar mp-bar" style="width:100%"></div></div>
+          <div id="player-mp-text">50/50</div>
+        </div>
+      </div>
+    </div>
+    <div id="battle-log" class="battle-log"><p>⚔️ Battle begins!</p></div>
+    <div id="question-area" class="question-area">
+      <div class="question-header">
+        <div id="question-topic" class="question-topic"></div>
+        <div id="question-counter" class="question-counter"></div>
+      </div>
+      <div id="question-timer" class="question-timer" style="display:none">
+        <div class="timer-bar-bg"><div id="timer-bar-fill" class="timer-bar-fill" style="width:100%"></div></div>
+        <div id="timer-text" class="timer-text">⏱ 30s</div>
+      </div>
+      <div id="question-text" class="question-text"></div>
+      <div id="answer-choices" class="answer-choices"></div>
+      <div id="answer-explanation" class="answer-explanation" style="display:none"></div>
+      <div id="hint-area" class="hint-area" style="display:none"></div>
+      <div class="battle-actions">
+        <button class="btn-action" id="btn-hint" onclick="useHint()">💡 Hint</button>
+        <button class="btn-action" id="btn-skip" onclick="skipQuestion()">⏭️ Skip</button>
+      </div>
+    </div>
+    <div id="battle-result" class="battle-result" style="display:none">
+      <div id="result-title" class="result-title"></div>
+      <div id="result-stars" class="result-stars"></div>
+      <div id="result-score-banner" class="result-score-banner" style="display:none"></div>
+      <div id="result-rewards" class="result-rewards"></div>
+      <div class="result-buttons">
+        <button class="btn-primary" id="btn-result-continue" onclick="battleResultContinue()">Continue</button>
+        <button class="btn-secondary" id="btn-result-retry" onclick="retryBattle()" style="display:none">🔄 Retry</button>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="screen-stats" class="screen">
+  <div class="map-header">
+    <h3 style="color:#ffd700">📊 Hero Stats</h3>
+    <button class="btn-small" onclick="showScreen('screen-map');renderWorldMap()">← Back</button>
+  </div>
+  <div class="stats-container">
+    <div class="stats-hero-card">
+      <div id="stats-sprite" class="stats-sprite">⚔️</div>
+      <div id="stats-name" class="stats-name">Hero</div>
+      <div id="stats-class" class="stats-class">Warrior</div>
+    </div>
+    <div class="stats-grid">
+      <div class="stat-box"><div class="stat-label">Level</div><div id="stat-level" class="stat-value">1</div></div>
+      <div class="stat-box"><div class="stat-label">❤️ Max HP</div><div id="stat-hp" class="stat-value">100</div></div>
+      <div class="stat-box"><div class="stat-label">💙 Max MP</div><div id="stat-mp" class="stat-value">50</div></div>
+      <div class="stat-box"><div class="stat-label">⚔️ Attack</div><div id="stat-atk" class="stat-value">25</div></div>
+      <div class="stat-box"><div class="stat-label">⭐ XP</div><div id="stat-xp" class="stat-value">0</div></div>
+      <div class="stat-box"><div class="stat-label">🏆 Battles Won</div><div id="stat-wins" class="stat-value">0</div></div>
+    </div>
+    <div class="stats-abilities"><h3>Class Abilities</h3><div id="stats-abilities-list"></div></div>
+    <div class="stats-progress">
+      <h3>Overall Progress</h3>
+      <div class="xp-bar-bg" style="height:18px"><div id="stats-progress-fill" class="xp-bar-fill" style="width:0%;background:linear-gradient(90deg,#44ff88,#44ffcc)"></div></div>
+      <div id="stats-progress-label" style="text-align:center;color:#aaa;font-size:.85rem;margin-top:4px"></div>
+    </div>
+    <div style="text-align:center;margin-top:8px">
+      <button class="btn-danger" onclick="confirmDeleteCharacter()">🗑️ Delete Character</button>
+    </div>
+  </div>
+</div>
+<div id="screen-leaderboard" class="screen">
+  <div class="map-header">
+    <h3 style="color:#ffd700">🏆 Leaderboard</h3>
+    <button class="btn-small" onclick="showScreen('screen-map');renderWorldMap()">← Back</button>
+  </div>
+  <div class="leaderboard-container"><div id="leaderboard-list"></div></div>
+</div>
+<div id="screen-levelup" class="screen">
+  <div class="levelup-box">
+    <div class="levelup-flash">✨ LEVEL UP! ✨</div>
+    <div id="levelup-details"></div>
+    <button class="btn-primary" onclick="dismissLevelUp()">Awesome! ⚔️</button>
+  </div>
+</div>
+<div id="modal-flee" class="modal-overlay" style="display:none">
+  <div class="modal-box">
+    <h3>🏃 Flee Battle?</h3>
+    <p>You'll lose some HP and return to the map.</p>
+    <div style="margin-top:16px;display:flex;gap:10px;justify-content:center">
+      <button class="btn-danger" onclick="fleeBattle()">Yes, Flee!</button>
+      <button class="btn-secondary" onclick="closeModal()">Keep Fighting</button>
+    </div>
+  </div>
+</div>
+<div id="modal-delete-char" class="modal-overlay" style="display:none">
+  <div class="modal-box">
+    <h3>🗑️ Delete Character?</h3>
+    <p>This will permanently delete your character and all progress.</p>
+    <div style="margin-top:16px;display:flex;gap:10px;justify-content:center">
+      <button class="btn-danger" onclick="deleteCharacterConfirmed()">Yes, Delete</button>
+      <button class="btn-secondary" onclick="document.getElementById('modal-delete-char').style.display='none'">Cancel</button>
+    </div>
+  </div>
+</div>
+<div id="score-popup" class="score-popup" style="display:none"></div>
+</div>
+<script src="auth.js"></script>
+<script src="data.js"></script>
+<script src="sounds.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
