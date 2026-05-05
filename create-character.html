@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pre-Algebra Quest — Create Character</title>
+  <meta name="theme-color" content="#4a4aff" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="PAQ" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body class="auth-page">
+  <div class="create-container">
+
+    <!-- Top nav -->
+    <nav class="site-nav">
+      <div class="nav-logo">⚔️ Pre-Algebra Quest</div>
+      <div class="nav-right">
+        <span id="nav-username" class="nav-user"></span>
+        <button class="btn-small" onclick="Auth.logout(); window.location.href='login.html'">🚪 Logout</button>
+      </div>
+    </nav>
+
+    <!-- Header -->
+    <div class="create-header">
+      <h2>🧙 Create Your Hero</h2>
+      <p class="create-subtitle">Choose your name and class to begin your adventure</p>
+    </div>
+
+    <!-- Message -->
+    <div id="create-message" class="auth-message" style="display:none"></div>
+
+    <!-- Form -->
+    <div class="create-card">
+
+      <!-- Hero Name -->
+      <div class="form-group">
+        <label for="hero-name">⚔️ Hero Name</label>
+        <input type="text" id="hero-name" maxlength="20" placeholder="Enter your hero's name..."
+               onkeydown="if(event.key==='Enter') createCharacter()" />
+        <div class="form-hint">Up to 20 characters. This is your in-game name.</div>
+      </div>
+
+      <!-- Class Selection -->
+      <div class="form-group">
+        <label>🎭 Choose Your Class</label>
+        <div class="class-grid">
+
+          <div class="class-card-full selected" id="class-warrior" onclick="selectClass('warrior')">
+            <div class="class-card-top">
+              <div class="class-big-icon">⚔️</div>
+              <div class="class-info">
+                <div class="class-title">Warrior</div>
+                <div class="class-flavor">"Strength through perseverance"</div>
+              </div>
+              <div class="class-check" id="check-warrior">✓</div>
+            </div>
+            <div class="class-stats-row">
+              <span class="stat-pill hp">❤️ HP: 120</span>
+              <span class="stat-pill mp">💙 MP: 30</span>
+              <span class="stat-pill atk">⚔️ ATK: 30</span>
+            </div>
+            <div class="class-abilities-list">
+              <div class="ability-row">🛡️ <strong>Iron Will</strong> — +10 HP per level</div>
+              <div class="ability-row">💥 <strong>Power Strike</strong> — +5 bonus damage on streaks</div>
+              <div class="ability-row">🔥 <strong>Endure</strong> — Survive one fatal hit at 1 HP per battle</div>
+              <div class="ability-row">💡 Hint cost: <strong>15 MP</strong></div>
+            </div>
+          </div>
+
+          <div class="class-card-full" id="class-mage" onclick="selectClass('mage')">
+            <div class="class-card-top">
+              <div class="class-big-icon">🔮</div>
+              <div class="class-info">
+                <div class="class-title">Mage</div>
+                <div class="class-flavor">"Knowledge is the greatest power"</div>
+              </div>
+              <div class="class-check hidden" id="check-mage">✓</div>
+            </div>
+            <div class="class-stats-row">
+              <span class="stat-pill hp">❤️ HP: 80</span>
+              <span class="stat-pill mp">💙 MP: 60</span>
+              <span class="stat-pill atk">⚔️ ATK: 20</span>
+            </div>
+            <div class="class-abilities-list">
+              <div class="ability-row">🧠 <strong>Arcane Mind</strong> — +5 MP per level</div>
+              <div class="ability-row">✨ <strong>Mana Surge</strong> — Regain 5 MP on correct answers</div>
+              <div class="ability-row">📚 <strong>Scholar</strong> — Cheapest hints in the realm</div>
+              <div class="ability-row">💡 Hint cost: <strong>8 MP</strong></div>
+            </div>
+          </div>
+
+          <div class="class-card-full" id="class-rogue" onclick="selectClass('rogue')">
+            <div class="class-card-top">
+              <div class="class-big-icon">🗡️</div>
+              <div class="class-info">
+                <div class="class-title">Rogue</div>
+                <div class="class-flavor">"Swift as thought, sharp as logic"</div>
+              </div>
+              <div class="class-check hidden" id="check-rogue">✓</div>
+            </div>
+            <div class="class-stats-row">
+              <span class="stat-pill hp">❤️ HP: 100</span>
+              <span class="stat-pill mp">💙 MP: 40</span>
+              <span class="stat-pill atk">⚔️ ATK: 25</span>
+            </div>
+            <div class="class-abilities-list">
+              <div class="ability-row">🌀 <strong>Evasion</strong> — 20% dodge chance on wrong answers</div>
+              <div class="ability-row">🔥 <strong>Combo</strong> — Streak bonus damage ×1.5</div>
+              <div class="ability-row">🏃 <strong>Shadow Step</strong> — Flee battles without HP loss</div>
+              <div class="ability-row">💡 Hint cost: <strong>12 MP</strong></div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- Preview -->
+      <div class="hero-preview" id="hero-preview">
+        <div class="preview-sprite" id="preview-sprite">⚔️</div>
+        <div class="preview-info">
+          <div id="preview-name" class="preview-name">Your Hero</div>
+          <div id="preview-class" class="preview-class">Warrior · Level 1</div>
+          <div class="preview-bars">
+            <div class="preview-bar-row">
+              <span>❤️</span>
+              <div class="preview-bar-bg"><div id="preview-hp-bar" class="preview-bar-fill hp-fill" style="width:100%"></div></div>
+              <span id="preview-hp-val">120</span>
+            </div>
+            <div class="preview-bar-row">
+              <span>💙</span>
+              <div class="preview-bar-bg"><div id="preview-mp-bar" class="preview-bar-fill mp-fill" style="width:100%"></div></div>
+              <span id="preview-mp-val">30</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <button class="btn-primary btn-full btn-create" onclick="createCharacter()">
+        ⚔️ Begin Your Adventure!
+      </button>
+
+    </div><!-- .create-card -->
+  </div><!-- .create-container -->
+
+  <script src="auth.js"></script>
+  <script>
+    const CLASS_STATS = {
+      warrior: { maxHp: 120, maxMp: 30, attack: 30, sprite: '⚔️' },
+      mage:    { maxHp: 80,  maxMp: 60, attack: 20, sprite: '🔮' },
+      rogue:   { maxHp: 100, maxMp: 40, attack: 25, sprite: '🗡️' }
+    };
+
+    let selectedClass = 'warrior';
+    let currentUser = null;
+
+    window.onload = () => {
+      currentUser = Auth.requireLogin();
+      if (!currentUser) return;
+
+      // If they already have a character, go to game
+      if (Auth.getCharacter(currentUser.username)) {
+        window.location.href = 'game.html';
+        return;
+      }
+
+      document.getElementById('nav-username').textContent = '👤 ' + currentUser.username;
+
+      // Pre-fill hero name with username
+      document.getElementById('hero-name').value = currentUser.username;
+      updatePreview();
+
+      // Live preview on name input
+      document.getElementById('hero-name').addEventListener('input', updatePreview);
+    };
+
+    function selectClass(cls) {
+      selectedClass = cls;
+      ['warrior', 'mage', 'rogue'].forEach(c => {
+        document.getElementById('class-' + c).classList.toggle('selected', c === cls);
+        document.getElementById('check-' + c).classList.toggle('hidden', c !== cls);
+      });
+      updatePreview();
+    }
+
+    function updatePreview() {
+      const name = document.getElementById('hero-name').value.trim() || 'Your Hero';
+      const cs = CLASS_STATS[selectedClass];
+      document.getElementById('preview-sprite').textContent = cs.sprite;
+      document.getElementById('preview-name').textContent = name;
+      document.getElementById('preview-class').textContent =
+        selectedClass.charAt(0).toUpperCase() + selectedClass.slice(1) + ' · Level 1';
+      document.getElementById('preview-hp-val').textContent = cs.maxHp;
+      document.getElementById('preview-mp-val').textContent = cs.maxMp;
+    }
+
+    function showMessage(msg, type = 'error') {
+      const el = document.getElementById('create-message');
+      el.textContent = msg;
+      el.className = 'auth-message auth-message-' + type;
+      el.style.display = 'block';
+      el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    function createCharacter() {
+      const name = document.getElementById('hero-name').value.trim();
+      if (!name) { showMessage('Please enter a hero name.'); return; }
+      if (name.length < 2) { showMessage('Hero name must be at least 2 characters.'); return; }
+
+      const cs = CLASS_STATS[selectedClass];
+      const character = {
+        name,
+        class: selectedClass,
+        level: 1,
+        xp: 0,
+        xpToNext: 100,
+        hp: cs.maxHp,
+        maxHp: cs.maxHp,
+        mp: cs.maxMp,
+        maxMp: cs.maxMp,
+        attack: cs.attack,
+        battlesWon: 0,
+        streak: 0,
+        bestStreak: 0,
+        createdAt: Date.now()
+      };
+
+      Auth.saveCharacter(currentUser.username, character);
+      Auth.saveProgress(currentUser.username, { progress: {}, stars: {} });
+
+      showMessage('Hero created! Entering the realm...', 'success');
+      setTimeout(() => { window.location.href = 'game.html'; }, 900);
+    }
+  </script>
+</body>
+</html>

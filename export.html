@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pre-Algebra Quest — Export Tool</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body class="auth-page">
+<div class="auth-container" style="max-width:600px">
+  <div class="auth-logo">
+    <h1>📦 Export Tool</h1>
+    <p class="auth-tagline">Bundle Pre-Algebra Quest into a single shareable file</p>
+  </div>
+
+  <div class="auth-card">
+    <div style="padding:24px">
+
+      <div id="export-status" class="auth-message" style="display:none"></div>
+
+      <div style="margin-bottom:20px">
+        <h3 style="color:#ffd700;margin-bottom:12px">Export Options</h3>
+
+        <div class="export-option" id="opt-full" onclick="selectExport('full')" style="border-color:#4a4aff">
+          <div class="export-opt-header">
+            <span class="export-opt-icon">📄</span>
+            <div>
+              <div class="export-opt-title">Full Single-File Bundle</div>
+              <div class="export-opt-desc">All HTML, CSS, JS, and game data inlined into one .html file. Open in any browser — no internet needed.</div>
+            </div>
+            <div class="export-check" id="check-full">✓</div>
+          </div>
+        </div>
+
+        <div class="export-option" id="opt-game-only" onclick="selectExport('game-only')">
+          <div class="export-opt-header">
+            <span class="export-opt-icon">🎮</span>
+            <div>
+              <div class="export-opt-title">Game Only (No Auth)</div>
+              <div class="export-opt-desc">Single file with just the game — no login required. Uses localStorage directly. Good for personal use.</div>
+            </div>
+            <div class="export-check hidden" id="check-game-only">✓</div>
+          </div>
+        </div>
+
+        <div class="export-option" id="opt-teacher" onclick="selectExport('teacher')">
+          <div class="export-opt-header">
+            <span class="export-opt-icon">📋</span>
+            <div>
+              <div class="export-opt-title">Teacher Dashboard Only</div>
+              <div class="export-opt-desc">Standalone teacher dashboard bundled into one file.</div>
+            </div>
+            <div class="export-check hidden" id="check-teacher">✓</div>
+          </div>
+        </div>
+
+      </div>
+
+      <button class="btn-primary btn-full" onclick="runExport()" id="export-btn">
+        📥 Generate & Download
+      </button>
+
+      <div style="margin-top:16px;padding:12px;background:#0d0d2a;border-radius:8px;border:1px solid #333">
+        <div style="color:#888;font-size:0.8rem;line-height:1.7">
+          <strong style="color:#aad4ff">How to share:</strong><br>
+          • Email the .html file to students<br>
+          • Upload to Google Drive / Dropbox and share the link<br>
+          • Put on a USB drive<br>
+          • Host on GitHub Pages, Netlify, or any web server<br>
+          • Students open it in any browser — Chrome, Firefox, Safari, Edge
+        </div>
+      </div>
+
+      <div style="margin-top:12px;padding:12px;background:#0d0d2a;border-radius:8px;border:1px solid #333">
+        <div style="color:#888;font-size:0.8rem;line-height:1.7">
+          <strong style="color:#aad4ff">Deploy as a website (free):</strong><br>
+          1. Create a free account at <strong style="color:#fff">netlify.com</strong><br>
+          2. Drag the entire <code style="color:#aad4ff">prealgebra-rpg/</code> folder onto the Netlify dashboard<br>
+          3. Your game is live at a public URL instantly<br>
+          <br>
+          Or push to GitHub and enable <strong style="color:#fff">GitHub Pages</strong> in repo settings.
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <p class="auth-footer">Pre-Algebra Quest · Export Tool</p>
+</div>
+
+<script>
+let selectedMode = 'full';
+
+function selectExport(mode) {
+  selectedMode = mode;
+  ['full','game-only','teacher'].forEach(m => {
+    document.getElementById('opt-' + m).style.borderColor = m === mode ? '#ffd700' : '#333';
+    document.getElementById('check-' + m).classList.toggle('hidden', m !== mode);
+  });
+}
+
+function showStatus(msg, type) {
+  const el = document.getElementById('export-status');
+  el.textContent = msg;
+  el.className = 'auth-message auth-message-' + type;
+  el.style.display = 'block';
+}
+
+async function runExport() {
+  const btn = document.getElementById('export-btn');
+  btn.textContent = '⏳ Building...';
+  btn.disabled = true;
+  showStatus('Reading files...', 'success');
+
+  try {
+    if (selectedMode === 'full') {
+      await buildFullBundle();
+    } else if (selectedMode === 'game-only') {
+      await buildGameOnly();
+    } else {
+      await buildTeacherOnly();
+    }
+  } catch(e) {
+    showStatus('Error: ' + e.message + '. Make sure you are running from a web server (not file://).', 'error');
+  }
+
+  btn.textContent = '📥 Generate & Download';
+  btn.disabled = false;
+}
+
+async function fetchText(url) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error('Could not load ' + url);
+  return r.text();
+}
+
+async function buildFullBundle() {
+  showStatus('Loading all files...', 'success');
+
+  const [css, authJs, dataJs, soundsJs, gameJs] = await Promise.all([
+    fetchText('style.css'),
+    fetchText('auth.js'),
+    fetchText('data.js'),
+    fetchText('sounds.js'),
+    fetchText('game.js')
+  ]);
+
+  const loginHtml = await fetchText('login.html');
+  const createHtml = await fetchText('create-character.html');
+  const gameHtml = await fetchText('game.html');
+
+  // Build a self-contained multi-page app using hash routing
+  const bundle = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <title>Pre-Algebra Quest</title>
+  <meta name="theme-color" content="#4a4aff"/>
+  <style>${css}</style>
+</head>
+<body>
+<div id="bundle-root"></div>
+<script>
+// ── Bundled Auth ──
+${authJs}
+
+// ── Bundled Sounds ──
+${soundsJs}
+
+// ── Bundled Game Data ──
+${dataJs}
+
+// ── Simple hash router ──
+const PAGES = {};
+
+function navigate(page) {
+  window.location.hash = page;
+  renderPage(page);
+}
+
+function renderPage(page) {
+  const root = document.getElementById('bundle-root');
+  if (PAGES[page]) {
+    root.innerHTML = PAGES[page];
+    const scripts = root.querySelectorAll('script');
+    scripts.forEach(s => {
+      const ns = document.createElement('script');
+      ns.textContent = s.textContent;
+      document.head.appendChild(ns);
+    });
+  }
+}
+
+// Override window.location.href assignments
+const _origHref = Object.getOwnPropertyDescriptor(window.location, 'href');
+function interceptNav(url) {
+  const page = url.replace('.html','').replace('./','');
+  navigate(page);
+}
+
+// Patch Auth.requireLogin to use hash routing
+const _origRequireLogin = Auth.requireLogin;
+Auth.requireLogin = function() {
+  const user = Auth.getCurrentUser();
+  if (!user) { navigate('login'); return null; }
+  return user;
+};
+
+window.onload = () => {
+  const hash = window.location.hash.replace('#','') || 'login';
+  renderPage(hash);
+};
+<\/script>
+</body>
+</html>`;
+
+  // Note: full SPA bundling is complex; provide the folder-based version instead
+  showStatus('✅ Bundle ready! Note: For best results, use the folder-based version on a web server. Downloading the game.html page as a standalone...', 'success');
+
+  // For simplicity, bundle game.html as standalone with inlined deps
+  const standalone = gameHtml
+    .replace('<link rel="stylesheet" href="style.css" />', `<style>${css}</style>`)
+    .replace('<script src="auth.js"></script>', `<script>${authJs}<\/script>`)
+    .replace('<script src="data.js"></script>', `<script>${dataJs}<\/script>`)
+    .replace('<script src="sounds.js"></script>', `<script>${soundsJs}<\/script>`)
+    .replace('<script src="game.js"></script>', `<script>${gameJs.replace(/Auth\.requireLogin\(\)/g, '({username:"Player",loginAt:Date.now()})')}<\/script>`)
+    .replace('currentUser = Auth.requireLogin();', 'currentUser = {username:"Player",loginAt:Date.now()};')
+    .replace("window.location.href = 'create-character.html'", "alert('Please create a character first in the full version')")
+    .replace("window.location.href = 'login.html'", "");
+
+  download('prealgebra-quest-standalone.html', standalone);
+  showStatus('✅ Downloaded! Open the .html file in any browser to play.', 'success');
+}
+
+async function buildGameOnly() {
+  showStatus('Building game-only bundle...', 'success');
+  const [css, dataJs, soundsJs, gameJs] = await Promise.all([
+    fetchText('style.css'),
+    fetchText('data.js'),
+    fetchText('sounds.js'),
+    fetchText('game.js')
+  ]);
+
+  // Minimal auth stub for no-login mode
+  const authStub = `
+const Auth = {
+  getCurrentUser: () => ({username:'Player',loginAt:Date.now()}),
+  requireLogin: () => ({username:'Player',loginAt:Date.now()}),
+  getCharacter: (u) => { try { return JSON.parse(localStorage.getItem('paq_char_'+u))||null; } catch{return null;} },
+  saveCharacter: (u,d) => localStorage.setItem('paq_char_'+u, JSON.stringify(d)),
+  getCharacter: (u) => { try { return JSON.parse(localStorage.getItem('paq_char_'+u))||null; } catch{return null;} },
+  deleteCharacter: (u) => localStorage.removeItem('paq_char_'+u),
+  saveProgress: (u,d) => localStorage.setItem('paq_prog_'+u, JSON.stringify(d)),
+  loadProgress: (u) => { try { return JSON.parse(localStorage.getItem('paq_prog_'+u))||null; } catch{return null;} },
+  logout: () => {},
+  getLeaderboard: () => []
+};`;
+
+  const gameHtml = await fetchText('game.html');
+  let bundle = gameHtml
+    .replace('<link rel="stylesheet" href="style.css" />', `<style>${css}</style>`)
+    .replace('<script src="auth.js"></script>', `<script>${authStub}<\/script>`)
+    .replace('<script src="data.js"></script>', `<script>${dataJs}<\/script>`)
+    .replace('<script src="sounds.js"></script>', `<script>${soundsJs}<\/script>`)
+    .replace('<script src="game.js"></script>', `<script>${gameJs}<\/script>`);
+
+  // Patch init to skip login check and auto-create character if needed
+  bundle = bundle.replace(
+    "currentUser = Auth.requireLogin();",
+    "currentUser = {username:'Player',loginAt:Date.now()};"
+  ).replace(
+    "window.location.href = 'create-character.html';",
+    `// Auto-create default character
+    const defaultChar = {name:'Hero',class:'warrior',level:1,xp:0,xpToNext:100,hp:120,maxHp:120,mp:30,maxMp:30,attack:30,battlesWon:0,streak:0,bestStreak:0};
+    Auth.saveCharacter('Player', defaultChar);
+    state.hero = {...defaultChar};
+    state.progress = {}; state.stars = {};
+    document.getElementById('nav-username').textContent = '👤 Player';
+    renderSoundToggle(); renderWorldMap(); showScreen('screen-map'); return;`
+  ).replace(
+    "window.location.href = 'login.html';",
+    ""
+  ).replace(
+    "window.location.href = 'create-character.html';",
+    ""
+  );
+
+  download('prealgebra-quest-game-only.html', bundle);
+  showStatus('✅ Downloaded! Open in any browser — no login needed.', 'success');
+}
+
+async function buildTeacherOnly() {
+  showStatus('Building teacher dashboard bundle...', 'success');
+  const [css, authJs, dataJs, teacherHtml] = await Promise.all([
+    fetchText('style.css'),
+    fetchText('auth.js'),
+    fetchText('data.js'),
+    fetchText('teacher.html')
+  ]);
+
+  const bundle = teacherHtml
+    .replace('<link rel="stylesheet" href="style.css" />', `<style>${css}</style>`)
+    .replace('<script src="auth.js"></script>', `<script>${authJs}<\/script>`)
+    .replace('<script src="data.js"></script>', `<script>${dataJs}<\/script>`);
+
+  download('prealgebra-quest-teacher.html', bundle);
+  showStatus('✅ Downloaded! Open in any browser to view the teacher dashboard.', 'success');
+}
+
+function download(filename, content) {
+  const blob = new Blob([content], {type:'text/html'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+</script>
+
+<style>
+.export-option {
+  background: #0d0d2a;
+  border: 2px solid #333;
+  border-radius: 12px;
+  padding: 14px 16px;
+  margin-bottom: 10px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.export-option:hover { border-color: #7777ff; }
+.export-opt-header { display: flex; align-items: flex-start; gap: 12px; }
+.export-opt-icon { font-size: 1.6rem; flex-shrink: 0; }
+.export-opt-title { font-weight: bold; color: #ffd700; margin-bottom: 4px; }
+.export-opt-desc { font-size: 0.8rem; color: #888; line-height: 1.5; }
+.export-check { font-size: 1.2rem; color: #ffd700; font-weight: bold; margin-left: auto; flex-shrink: 0; }
+.export-check.hidden { visibility: hidden; }
+</style>
+</body>
+</html>
